@@ -1,4 +1,7 @@
-# Notebooks (rodar na ordem)
+# Notebooks de desenvolvimento (rodar na ordem)
+
+> Versão modular do trabalho, que importa as funções de `src/` e não tem saídas salvas.
+> A versão de entrega, com tudo em um arquivo e todas as saídas, é o `Projeto_MdD.ipynb` na raiz.
 
 | Notebook | O que faz | Gera | Tempo aprox. |
 |---|---|---|---|
@@ -10,7 +13,7 @@
 Rodar a partir da pasta `notebooks/` (os notebooks acham a raiz do projeto sozinhos):
 
 ```bash
-cd projeto
+cd classificacao-produtos-supermercado
 .venv\Scripts\activate
 jupyter notebook notebooks/
 ```
