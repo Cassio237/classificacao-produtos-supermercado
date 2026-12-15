@@ -1,0 +1,25 @@
+# Dados e análise
+numpy
+pandas
+pyarrow            # salvar features em .parquet
+scipy
+
+# Visualização
+matplotlib
+seaborn
+
+# Aprendizado de máquina
+scikit-learn
+
+# Imagens
+pillow
+opencv-python
+scikit-image       # HOG, histogramas
+
+# Extrator de features por CNN pré-treinada (só inferência, roda em CPU)
+torch
+torchvision
+
+# Utilitários
+tqdm
+jupyter

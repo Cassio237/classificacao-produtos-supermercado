@@ -1,0 +1,36 @@
+{
+  "_descricao": "Hierarquia de rótulos: macro -> meta-categoria (RPC) -> SKU. As chaves de 'macro' podem ter qualquer nome. Os nomes em 'meta' precisam ser IGUAIS aos 'supercategory' do JSON do RPC. 'nomes_pt' serve só para exibir em gráficos e no artigo.",
+  "macro": {
+    "bebidas": {
+      "meta": ["drink", "alcohol", "milk", "instant_drink"]
+    },
+    "mercearia": {
+      "meta": ["dried_food", "instant_noodles", "canned_food", "seasoner",
+               "puffed_food", "dried_fruit", "dessert", "chocolate", "gum", "candy"]
+    },
+    "higiene": {
+      "meta": ["personal_hygiene", "tissue"]
+    }
+  },
+  "excluir": ["stationery"],
+  "nomes_pt": {
+    "drink": "bebida",
+    "alcohol": "bebida alcoólica",
+    "milk": "leite",
+    "instant_drink": "bebida em pó",
+    "dried_food": "alimentos secos",
+    "instant_noodles": "macarrão instantâneo",
+    "canned_food": "enlatados",
+    "seasoner": "temperos",
+    "puffed_food": "salgadinhos",
+    "dried_fruit": "frutas secas",
+    "dessert": "sobremesas",
+    "chocolate": "chocolate",
+    "gum": "chiclete",
+    "candy": "balas",
+    "personal_hygiene": "higiene pessoal",
+    "tissue": "lenço de papel",
+    "stationery": "papelaria"
+  },
+  "sku": {}
+}

@@ -1,0 +1,19 @@
+divisao,features,modelo,f1_cv,f1_teste,acc_teste,melhores_params,segundos
+imagem,cor,knn,0.938822666279828,0.9471091173311429,0.9546632124352331,"{'metric': 'cosine', 'n_neighbors': 1, 'weights': 'uniform'}",2.2
+imagem,cor,svm,0.9260611011840394,0.929504968476662,0.939119170984456,"{'C': 10, 'gamma': 'scale', 'kernel': 'rbf'}",6.5
+imagem,cor,random_forest,0.8929535765658736,0.9104679357173003,0.9287564766839378,"{'max_depth': 20, 'min_samples_leaf': 1, 'n_estimators': 200}",15.6
+imagem,hog,knn,0.851668689344114,0.8750086459510366,0.8924870466321243,"{'metric': 'cosine', 'n_neighbors': 1, 'weights': 'uniform'}",7.6
+imagem,hog,svm,0.8633651165959393,0.8757554414848238,0.9015544041450777,"{'C': 10, 'gamma': 'scale', 'kernel': 'rbf'}",116.2
+imagem,hog,random_forest,0.7731700932262093,0.7918592778241901,0.8419689119170984,"{'max_depth': None, 'min_samples_leaf': 1, 'n_estimators': 200}",69.2
+imagem,cor+hog,knn,0.8704592149244801,0.8910656095151451,0.9080310880829016,"{'metric': 'cosine', 'n_neighbors': 1, 'weights': 'uniform'}",8.4
+imagem,cor+hog,svm,0.8921528976173698,0.8988959167427052,0.9183937823834197,"{'C': 10, 'gamma': 'scale', 'kernel': 'rbf'}",132.4
+imagem,cor+hog,random_forest,0.8114130276873258,0.843137339620536,0.8795336787564767,"{'max_depth': None, 'min_samples_leaf': 1, 'n_estimators': 200}",69.8
+sku,cor,knn,0.5636916202383048,0.5965754742329205,0.6730769230769231,"{'metric': 'cosine', 'n_neighbors': 5, 'weights': 'uniform'}",1.1
+sku,cor,svm,0.5915581693554112,0.709979590384516,0.7551282051282051,"{'C': 1, 'gamma': 'scale', 'kernel': 'rbf'}",5.1
+sku,cor,random_forest,0.5755263285540761,0.6618678392688312,0.7538461538461538,"{'max_depth': None, 'min_samples_leaf': 3, 'n_estimators': 200}",15.0
+sku,hog,knn,0.7542592776370582,0.8055593937601239,0.8474358974358974,"{'metric': 'cosine', 'n_neighbors': 3, 'weights': 'distance'}",7.3
+sku,hog,svm,0.764071556448296,0.7904321918098152,0.8448717948717949,"{'C': 10, 'gamma': 'scale', 'kernel': 'rbf'}",133.9
+sku,hog,random_forest,0.7113701857789946,0.7340932261455434,0.7974358974358975,"{'max_depth': None, 'min_samples_leaf': 3, 'n_estimators': 200}",66.5
+sku,cor+hog,knn,0.7558878899122345,0.8006971058626849,0.841025641025641,"{'metric': 'cosine', 'n_neighbors': 3, 'weights': 'distance'}",7.8
+sku,cor+hog,svm,0.7583668826612314,0.798135521139113,0.8358974358974359,"{'C': 1, 'gamma': 'scale', 'kernel': 'rbf'}",132.0
+sku,cor+hog,random_forest,0.7273126918008924,0.7588006279744649,0.8166666666666667,"{'max_depth': 20, 'min_samples_leaf': 3, 'n_estimators': 200}",70.2

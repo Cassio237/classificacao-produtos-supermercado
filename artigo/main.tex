@@ -1,0 +1,528 @@
+% Artigo no modelo IEEE para conferência.
+% Overleaf: New Project > Upload Project > enviar o .zip da pasta "artigo".
+% Compilador: pdfLaTeX (padrão do Overleaf).
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{url}
+
+\graphicspath{{figuras/}}
+
+\begin{document}
+
+\title{Reconhecimento de Categorias de Produtos de Supermercado por Imagem:
+Características Clássicas e o Efeito do Vazamento entre Fotos do Mesmo Produto}
+
+\author{\IEEEauthorblockN{Seu Nome}
+\IEEEauthorblockA{\textit{Faculdade de Computação (FACOM)} \\
+\textit{Universidade Federal de Uberlândia}\\
+Uberlândia, Brasil \\
+seu.email@ufu.br}
+}
+
+\maketitle
+
+\begin{abstract}
+Este trabalho investiga a classificação de produtos de supermercado em três
+categorias amplas (bebidas, higiene e mercearia) a partir de uma única imagem
+do produto. Utilizou-se o conjunto RPC (\textit{Retail Product Checkout}), do qual
+foram extraídas 51.179 imagens de 193 produtos, organizadas em uma hierarquia
+de três níveis (categoria, meta-categoria e produto). As imagens foram recortadas
+pela caixa delimitadora anotada e descritas por histogramas de cor em HSV e por
+histogramas de gradientes orientados (HOG). Aplicaram-se análise exploratória,
+agrupamento com K-Means e classificação com k vizinhos mais próximos (kNN),
+máquinas de vetores de suporte (SVM) e florestas aleatórias, com seleção de
+hiperparâmetros por validação cruzada. O principal resultado é metodológico:
+quando fotos de um mesmo produto aparecem no treino e no teste, o histograma de
+cor com kNN atinge F1-macro de 0,947, mas esse desempenho cai para 0,566~$\pm$~0,043
+quando o teste contém apenas produtos inéditos. Nesse cenário, a forma (HOG)
+generaliza melhor, com F1-macro de 0,780~$\pm$~0,036. O agrupamento não recuperou
+as categorias (ARI $\leq$ 0,11 para $k=3$), indicando que as categorias são
+semânticas e não visuais.
+\end{abstract}
+
+\begin{IEEEkeywords}
+mineração de dados, classificação de imagens, varejo, kNN, SVM, HOG,
+vazamento de dados, validação cruzada por grupos
+\end{IEEEkeywords}
+
+% =====================================================================
+\section{Introdução}
+
+O reconhecimento automático de produtos em imagens tem aplicações em caixas de
+autoatendimento, controle de estoque, auditoria de prateleiras e tecnologias
+assistivas para pessoas com deficiência visual~\cite{wei2019rpc,klasson2019hierarchical}.
+Um supermercado possui milhares de itens, e novos produtos entram no catálogo
+com frequência. Por isso, um sistema útil não precisa apenas reconhecer os produtos
+que já conhece: também deve ser capaz de indicar, ao menos, a \emph{categoria} de
+um produto que nunca viu.
+
+Este trabalho tem como objetivo classificar a imagem de um único produto em uma
+de três categorias amplas, \emph{bebidas}, \emph{higiene} e \emph{mercearia},
+usando técnicas clássicas de mineração de dados implementadas com
+scikit-learn~\cite{pedregosa2011sklearn}. A organização dos dados foi pensada
+para um passo futuro de \emph{sub-rotulação}, em que o mesmo sistema identificaria
+a meta-categoria (por exemplo, refrigerante ou leite) e o produto específico.
+
+As contribuições são:
+\begin{itemize}
+  \item um fluxo completo de pré-processamento, extração de características,
+        análise exploratória, agrupamento e classificação sobre o conjunto RPC,
+        com uma hierarquia de rótulos em três níveis;
+  \item a comparação entre características de cor e de forma em três classificadores,
+        com análise dos hiperparâmetros;
+  \item a quantificação do efeito de \emph{vazamento} causado por fotos do mesmo
+        produto em treino e teste, comparando a divisão aleatória por imagem com a
+        divisão agrupada por produto.
+\end{itemize}
+
+O restante do texto está organizado da seguinte forma: a Seção~\ref{sec:relacionados}
+apresenta trabalhos relacionados; a Seção~\ref{sec:dados} descreve a base de dados;
+a Seção~\ref{sec:metodo}, a metodologia; a Seção~\ref{sec:resultados}, os resultados;
+a Seção~\ref{sec:discussao} discute os achados; e a Seção~\ref{sec:conclusao} conclui.
+
+% =====================================================================
+\section{Trabalhos Relacionados}\label{sec:relacionados}
+
+Diversos conjuntos de dados foram propostos para o reconhecimento de produtos
+de varejo. O \emph{Freiburg Groceries}~\cite{jund2016freiburg} contém cerca de
+5.000 imagens de 25 classes de alimentos, fotografadas em lojas e residências.
+O \emph{Grocery Store Dataset}~\cite{klasson2019hierarchical} reúne 5.125 imagens
+de 81 classes finas agrupadas em classes grossas, com foco em frutas, verduras e
+produtos refrigerados, e foi pensado para aplicações assistivas. O
+RPC~\cite{wei2019rpc} é um conjunto de larga escala voltado ao \emph{checkout}
+automático, com 200 produtos divididos em 17 meta-categorias, incluindo itens de
+higiene, que não aparecem nos dois anteriores. Conjuntos mais recentes, como o
+RP2K~\cite{peng2020rp2k}, ampliam o número de produtos e fornecem rótulos
+hierárquicos.
+
+Nesses trabalhos, os melhores resultados costumam vir de redes neurais
+convolucionais, como a ResNet~\cite{he2016resnet}. Antes delas, descritores
+manuais como o HOG~\cite{dalal2005hog} e histogramas de cor, combinados com
+classificadores como kNN~\cite{cover1967knn}, SVM~\cite{cortes1995svm} e florestas
+aleatórias~\cite{breiman2001rf}, eram a abordagem padrão. Este trabalho usa esses
+métodos clássicos, que são interpretáveis e baratos, para estabelecer uma linha de
+base e estudar o protocolo de avaliação. Kaufman \emph{et al.}~\cite{kaufman2012leakage}
+discutem como o vazamento de informação entre treino e teste produz estimativas
+otimistas, problema que se manifesta aqui de forma concreta.
+
+% =====================================================================
+\section{Base de Dados}\label{sec:dados}
+
+O RPC~\cite{wei2019rpc} fornece imagens de produtos isolados, fotografados sobre
+uma plataforma giratória por várias câmeras e em diversas orientações, e imagens
+de \emph{checkout} com vários produtos. Foram usadas apenas as imagens de produtos
+isolados (partição \texttt{train2019}), pois cada uma contém exatamente um produto,
+o que corresponde ao cenário de identificação a partir de uma única imagem.
+Todas as imagens têm $2592 \times 1944$ pixels e uma caixa delimitadora
+(\emph{bounding box}) anotada no formato COCO.
+
+\subsection{Hierarquia de rótulos}
+
+Cada imagem possui três rótulos: o \emph{produto} (SKU, 200 no total), a
+\emph{meta-categoria} (17, definidas pelo RPC) e a \emph{categoria macro}, definida
+neste trabalho por um mapeamento entre meta-categorias e categorias:
+\begin{itemize}
+  \item \textbf{bebidas}: bebida, bebida alcoólica, leite e bebida em pó;
+  \item \textbf{higiene}: higiene pessoal e lenço de papel;
+  \item \textbf{mercearia}: alimentos secos, macarrão instantâneo, enlatados,
+        temperos, salgadinhos, frutas secas, sobremesas, chocolate, chiclete e balas.
+\end{itemize}
+A meta-categoria \emph{papelaria} foi descartada por não pertencer ao escopo.
+O conjunto resultante tem 51.179 imagens de 193 produtos (Tabela~\ref{tab:dados}).
+
+\begin{table}[t]
+\centering
+\caption{Composição da base após o mapeamento de categorias}
+\label{tab:dados}
+\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrr}
+\toprule
+Categoria & Meta-cat. & Produtos & Imagens & \% \\
+\midrule
+Bebidas   & 4  & 48  & 8.797  & 17,2 \\
+Higiene   & 2  & 30  & 9.439  & 18,4 \\
+Mercearia & 10 & 115 & 32.943 & 64,4 \\
+\midrule
+Total     & 16 & 193 & 51.179 & 100,0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Análise exploratória}
+
+A Fig.~\ref{fig:distribuicao} mostra a distribuição por meta-categoria. As classes
+são desbalanceadas: mercearia concentra 64,4\% das imagens, o que motivou o uso do
+F1-macro como métrica principal. Cada produto possui entre 158 e 640 fotos
+(mediana de 320), obtidas de ângulos diferentes; assim, fotos de um mesmo produto
+são muito semelhantes entre si.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{distribuicao_classes.png}
+\caption{Número de imagens por meta-categoria, colorido pela categoria macro.}
+\label{fig:distribuicao}
+\end{figure}
+
+O produto ocupa uma fração pequena da foto: a mediana da razão entre a área da
+caixa e a área da imagem é de apenas 4,9\% (Fig.~\ref{fig:bbox}), o que torna o
+recorte indispensável. O formato da caixa também difere entre as categorias: a
+mediana da razão largura/altura é 0,63 para bebidas (garrafas e latas, mais altas
+que largas), 1,25 para higiene e 1,43 para mercearia (pacotes, mais largos).
+Esse resultado sugere que descritores de forma devem ser informativos.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{bbox_boxplot.png}
+\caption{Área relativa (esquerda) e razão largura/altura, em escala logarítmica
+(direita), da caixa delimitadora por categoria.}
+\label{fig:bbox}
+\end{figure}
+
+% =====================================================================
+\section{Metodologia}\label{sec:metodo}
+
+\subsection{Amostragem e pré-processamento}
+
+Para manter o custo computacional viável, foi sorteada uma amostra de 20 fotos de
+cada produto, totalizando 3.860 imagens (2.300 de mercearia, 960 de bebidas e 600
+de higiene). Cada imagem foi recortada pela caixa delimitadora, ampliada em 10\%
+de cada lado para não cortar as bordas do produto. O recorte foi completado até
+formar um quadrado, replicando as bordas, para não distorcer a proporção do
+produto, e redimensionado para $128 \times 128$ pixels com interpolação por área.
+A Fig.~\ref{fig:recortes} mostra exemplos dos recortes.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{exemplos_recortes.png}
+\caption{Exemplos de recortes pré-processados (três por meta-categoria).}
+\label{fig:recortes}
+\end{figure*}
+
+\subsection{Extração de características}
+
+Dois descritores foram extraídos de cada recorte:
+\begin{itemize}
+  \item \textbf{Histograma de cor}: histogramas dos canais H, S e V com 32 intervalos
+        cada, normalizados para soma unitária por canal (96 valores). O espaço HSV
+        separa a matiz da iluminação, o que o torna mais robusto que o RGB.
+  \item \textbf{HOG}~\cite{dalal2005hog}: calculado sobre a imagem em tons de cinza,
+        com 9 orientações, células de $16 \times 16$ pixels e blocos de $2 \times 2$
+        células com normalização L2-Hys (1.764 valores). Descreve a forma e as
+        bordas do produto.
+\end{itemize}
+Também foi avaliada a concatenação dos dois (\emph{cor+HOG}, 1.860 valores).
+Todas as características foram padronizadas (média zero e variância unitária)
+dentro do \emph{pipeline}, ajustando o padronizador apenas nos dados de treino de
+cada partição para evitar vazamento.
+
+A Fig.~\ref{fig:hsv} mostra a média de cada canal HSV por categoria. As distribuições
+se sobrepõem quase completamente, indicando que a cor média, isoladamente, não
+separa as categorias.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{hsv_boxplot.png}
+\caption{Média dos canais H, S e V de cada recorte, por categoria.}
+\label{fig:hsv}
+\end{figure}
+
+\subsection{Agrupamento}
+
+Para verificar se as categorias emergem sem supervisão, aplicou-se o
+K-Means~\cite{macqueen1967kmeans} com $k = 2, \dots, 20$ (10 inicializações).
+A qualidade foi medida pelo coeficiente de silhueta~\cite{rousseeuw1987silhouette}
+e a concordância com os rótulos reais pelo índice de Rand ajustado
+(ARI)~\cite{hubert1985ari} e pela informação mútua normalizada (NMI), ambos iguais
+a 0 para agrupamentos sem relação com os rótulos e a 1 para concordância perfeita.
+
+\subsection{Classificação}
+
+Foram avaliados três classificadores, escolhidos por representarem princípios
+diferentes:
+\begin{itemize}
+  \item \textbf{kNN}~\cite{cover1967knn}: classifica pela votação dos vizinhos mais
+        próximos. É o método mais direto para ``casar'' uma imagem nova com imagens
+        conhecidas e permite testar diferentes medidas de similaridade.
+  \item \textbf{SVM}~\cite{cortes1995svm} com \emph{kernel} RBF: busca a margem
+        máxima entre as classes e lida bem com vetores de alta dimensão, como o HOG.
+  \item \textbf{Floresta aleatória}~\cite{breiman2001rf}: conjunto de árvores de
+        decisão, robusto a características pouco informativas.
+\end{itemize}
+No SVM e na floresta aleatória foram usados pesos de classe inversamente
+proporcionais à frequência, para compensar o desbalanceamento.
+
+Os hiperparâmetros foram selecionados por busca em grade com validação cruzada
+de 5 partições, maximizando o F1-macro, sempre usando apenas os dados de treino
+(Tabela~\ref{tab:grades}).
+
+\begin{table}[t]
+\centering
+\caption{Grades de hiperparâmetros avaliadas}
+\label{tab:grades}
+\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{ll}
+\toprule
+Modelo & Valores \\
+\midrule
+\multirow{3}{*}{kNN} & $k \in \{1, 3, 5, 7, 11\}$ \\
+ & distância $\in$ \{euclidiana, cosseno\} \\
+ & pesos $\in$ \{uniforme, inverso da distância\} \\
+\midrule
+\multirow{2}{*}{SVM (RBF)} & $C \in \{0{,}1;\ 1;\ 10;\ 100\}$ \\
+ & $\gamma \in \{\text{scale};\ 0{,}001\}$ \\
+\midrule
+\multirow{3}{*}{Floresta} & 200 árvores \\
+ & profundidade máxima $\in$ \{ilimitada, 20\} \\
+ & mínimo de amostras por folha $\in \{1, 3\}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Protocolo de avaliação}
+
+Como cada produto tem várias fotos quase idênticas, a forma de separar treino e
+teste é decisiva. Foram comparados dois protocolos, ambos com 80\% para treino e
+20\% para teste:
+\begin{itemize}
+  \item \textbf{Divisão por imagem}: sorteio estratificado das imagens. Fotos do
+        mesmo produto podem cair no treino e no teste (189 dos 193 produtos aparecem
+        no teste). Mede a capacidade de reconhecer produtos \emph{já vistos}.
+  \item \textbf{Divisão por produto}: validação estratificada por grupos, em que
+        todas as fotos de um produto ficam do mesmo lado (39 produtos inéditos no
+        teste). Mede a capacidade de \emph{generalizar} para produtos novos. Nesse
+        protocolo, a validação cruzada interna da busca em grade também respeita
+        os grupos.
+\end{itemize}
+Como o teste por produto contém poucos produtos, foi feita ainda uma validação
+cruzada externa de 5 partições por grupos com o kNN, para estimar a variabilidade.
+As métricas reportadas são F1-macro e acurácia.
+
+% =====================================================================
+\section{Resultados}\label{sec:resultados}
+
+\subsection{Agrupamento}
+
+A Fig.~\ref{fig:tsne} mostra a projeção t-SNE~\cite{vandermaaten2008tsne} dos
+histogramas de cor: existem aglomerados locais, que correspondem a produtos
+individuais, mas as três categorias aparecem misturadas. A Tabela~\ref{tab:clusters}
+confirma essa observação. Com $k=3$, o ARI em relação às categorias macro é
+nulo para cor ($-0{,}008$) e baixo para cor+HOG (0,110). A silhueta
+permanece abaixo de 0,17 para qualquer $k$ (Fig.~\ref{fig:cotovelo}), e o gráfico
+do cotovelo não apresenta inflexão clara, o que indica ausência de grupos bem
+separados.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.9\linewidth]{tsne_cor.png}
+\caption{Projeção t-SNE dos histogramas de cor, colorida pela categoria.}
+\label{fig:tsne}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Agrupamento K-Means: concordância com os rótulos reais}
+\label{tab:clusters}
+\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{$k=3$ vs. categoria} & \multicolumn{2}{c}{$k=16$ vs. meta-cat.} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Características & ARI & NMI & ARI & NMI \\
+\midrule
+Cor     & $-0{,}008$ & 0,009 & 0,075 & 0,195 \\
+Cor+HOG & 0,110 & 0,132 & 0,090 & 0,231 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{cotovelo_cor_hog.png}
+\caption{Inércia (cotovelo) e silhueta do K-Means sobre cor+HOG.}
+\label{fig:cotovelo}
+\end{figure}
+
+\subsection{Classificação}
+
+A Tabela~\ref{tab:resultados} e a Fig.~\ref{fig:comparacao} apresentam os resultados
+no conjunto de teste. Na divisão por imagem, o melhor modelo é o kNN com histograma
+de cor (F1-macro de 0,947; acurácia de 0,955), seguido do SVM com a mesma
+característica (0,930). Na divisão por produto, o quadro se inverte: o histograma
+de cor cai para 0,597--0,710, enquanto o HOG mantém 0,734--0,806, e o melhor
+modelo passa a ser o kNN com HOG (F1-macro de 0,806; acurácia de 0,847).
+
+\begin{table}[t]
+\centering
+\caption{F1-macro (F1) e acurácia (Ac.) no conjunto de teste}
+\label{tab:resultados}
+\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llcccc}
+\toprule
+ & & \multicolumn{2}{c}{Por imagem} & \multicolumn{2}{c}{Por produto} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+Caract. & Modelo & F1 & Ac. & F1 & Ac. \\
+\midrule
+\multirow{3}{*}{Cor}     & kNN      & \textbf{0,947} & \textbf{0,955} & 0,597 & 0,673 \\
+                         & SVM      & 0,930 & 0,939 & 0,710 & 0,755 \\
+                         & Floresta & 0,910 & 0,929 & 0,662 & 0,754 \\
+\midrule
+\multirow{3}{*}{HOG}     & kNN      & 0,875 & 0,892 & \textbf{0,806} & \textbf{0,847} \\
+                         & SVM      & 0,876 & 0,902 & 0,790 & 0,845 \\
+                         & Floresta & 0,792 & 0,842 & 0,734 & 0,797 \\
+\midrule
+\multirow{3}{*}{Cor+HOG} & kNN      & 0,891 & 0,908 & 0,801 & 0,841 \\
+                         & SVM      & 0,899 & 0,918 & 0,798 & 0,836 \\
+                         & Floresta & 0,843 & 0,880 & 0,759 & 0,817 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{comparacao_modelos.png}
+\caption{F1-macro no teste por característica e modelo, nos dois protocolos de divisão.}
+\label{fig:comparacao}
+\end{figure*}
+
+A validação cruzada externa por produto (Tabela~\ref{tab:variabilidade}) confirma
+que a diferença não decorre de um sorteio favorável: com o kNN ($k=3$, cosseno,
+pesos pelo inverso da distância), a cor obtém 0,566~$\pm$~0,043, contra
+0,780~$\pm$~0,036 do HOG.
+
+\begin{table}[t]
+\centering
+\caption{F1-macro na validação cruzada por produto (5 partições, kNN)}
+\label{tab:variabilidade}
+\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccc}
+\toprule
+Características & Média $\pm$ desvio & Mín. & Máx. \\
+\midrule
+Cor     & 0,566 $\pm$ 0,043 & 0,490 & 0,605 \\
+HOG     & 0,780 $\pm$ 0,036 & 0,716 & 0,818 \\
+Cor+HOG & 0,786 $\pm$ 0,040 & 0,717 & 0,830 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Análise dos hiperparâmetros}
+
+A distância cosseno superou a euclidiana em 57 das 60 combinações de $k$, pesos,
+característica e protocolo avaliadas no kNN (Fig.~\ref{fig:knn}). Na divisão por imagem, o melhor resultado ocorre com $k=1$,
+e o desempenho cai à medida que $k$ aumenta, sobretudo com pesos uniformes: o
+classificador funciona essencialmente como uma busca pela foto mais parecida, que
+quase sempre é outra foto do mesmo produto. Na divisão por produto, a curva é mais
+plana, com máximo em $k=3$, pois nenhuma foto do produto está disponível e a
+decisão depende de vizinhos de produtos diferentes. No SVM, $\gamma$ = \texttt{scale} foi sempre escolhido, e $C=10$ em quatro dos seis
+casos; com cor e com cor+HOG na divisão por produto, a busca preferiu $C=1$, ou seja,
+uma regularização maior, coerente com a necessidade de evitar a memorização das
+embalagens. Na floresta aleatória, a
+divisão por produto favoreceu $\geq 3$ amostras por folha, também uma forma de
+regularização.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{knn_hiperparametros.png}
+\caption{F1-macro na validação em função do número de vizinhos do kNN, por
+distância e esquema de pesos. Esquerda: cor, divisão por imagem. Direita: HOG,
+divisão por produto.}
+\label{fig:knn}
+\end{figure*}
+
+\subsection{Análise de erros}
+
+As matrizes de confusão (Fig.~\ref{fig:confusao}) mostram que, na divisão por
+produto, \emph{higiene} é a categoria mais difícil: 37\% das suas imagens são
+classificadas como mercearia, e sua revocação é de apenas 0,61. A
+Fig.~\ref{fig:erros} ilustra os erros mais comuns: caixas de pasta de dente,
+classificadas como mercearia por terem formato semelhante às caixas de alimentos,
+e copos de bebida instantânea, confundidos com potes de mercearia.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.49\linewidth]{confusao_imagem.png}\hfill
+\includegraphics[width=0.49\linewidth]{confusao_sku.png}
+\caption{Matrizes de confusão normalizadas por linha dos melhores modelos.
+Esquerda: divisão por imagem (kNN, cor). Direita: divisão por produto (kNN, HOG).}
+\label{fig:confusao}
+\end{figure}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{exemplos_erros.png}
+\caption{Exemplos de erros do kNN com HOG na divisão por produto.}
+\label{fig:erros}
+\end{figure*}
+
+% =====================================================================
+\section{Discussão}\label{sec:discussao}
+
+Os resultados mostram que o desempenho obtido com a divisão por imagem é
+enganosamente alto. Fotos do mesmo produto em ângulos próximos são quase
+duplicatas, e o histograma de cor funciona como uma ``impressão digital'' da
+embalagem: o kNN com $k=1$ encontra outra foto do mesmo produto e herda o rótulo
+correto. Trata-se de um caso de vazamento de informação~\cite{kaufman2012leakage}.
+Se esse fosse o único protocolo avaliado, a conclusão seria que a cor é a melhor
+característica, quando, na verdade, ela é a que menos generaliza para produtos
+novos.
+
+Na divisão por produto, o HOG passa a ser o melhor descritor. A análise exploratória
+já indicava o motivo: as categorias diferem no formato das embalagens (bebidas são
+mais altas que largas; mercearia, mais larga), enquanto as cores se sobrepõem.
+Combinar cor e HOG praticamente não melhora o HOG isolado, porque a informação de
+cor útil para reconhecer a categoria é pequena.
+
+O agrupamento reforça essa interpretação. Os grupos encontrados pelo K-Means
+seguem a aparência (cor e formato da embalagem), e não a categoria. As categorias
+são definidas pelo uso do produto, um conceito semântico, o que justifica o uso de
+aprendizado supervisionado.
+
+Os dois protocolos respondem a perguntas diferentes e são úteis para objetivos
+distintos. Para o passo futuro de sub-rotulação, em que se deseja identificar o
+produto exato entre itens já cadastrados, o cenário relevante é o da divisão por
+imagem, e o kNN com cor é um ponto de partida eficaz. Para atribuir a categoria a
+produtos novos, o cenário relevante é o da divisão por produto.
+
+\textbf{Limitações.} A avaliação usou uma amostra de 20 fotos por produto e grades
+de hiperparâmetros reduzidas, sem \emph{kernel} linear no SVM, por restrição de tempo
+de processamento. As imagens foram obtidas em ambiente controlado, com fundo
+uniforme e um único produto por foto, e os produtos são do mercado chinês. Além
+disso, o recorte usou a caixa anotada; em uso real, seria necessário um detector
+de objetos. Por fim, o teste por produto contém poucos produtos por categoria,
+especialmente higiene, o que explica a variabilidade observada.
+
+% =====================================================================
+\section{Conclusão e Trabalhos Futuros}\label{sec:conclusao}
+
+Este trabalho classificou imagens de produtos de supermercado em bebidas, higiene
+e mercearia com técnicas clássicas de mineração de dados. O histograma de cor com
+kNN alcançou F1-macro de 0,947 quando fotos do mesmo produto estavam no treino,
+mas apenas 0,566~$\pm$~0,043 para produtos inéditos, cenário em que o HOG foi
+superior (0,780~$\pm$~0,036). A principal lição é que, em bases com várias fotos
+do mesmo objeto, a divisão entre treino e teste deve ser feita por grupo; caso
+contrário, o desempenho é superestimado e a escolha das características pode ser
+equivocada.
+
+Como trabalhos futuros, pretende-se:
+(i) usar \emph{embeddings} de redes convolucionais pré-treinadas~\cite{he2016resnet}
+como características, mantendo os mesmos classificadores;
+(ii) implementar a classificação hierárquica (categoria, meta-categoria e produto),
+para a qual a base já está organizada;
+(iii) incorporar um detector de objetos para tratar imagens com vários produtos,
+como as fotos de \emph{checkout} do RPC; e
+(iv) construir uma base com produtos do mercado brasileiro.
+
+\bibliographystyle{IEEEtran}
+\bibliography{referencias}
+
+\end{document}
